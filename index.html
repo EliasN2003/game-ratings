@@ -15,7 +15,7 @@
     padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
   }
   *{box-sizing:border-box; margin:0; padding:0;}
-  html{scroll-snap-type:y proximity; scroll-padding-top:env(safe-area-inset-top,0px);}
+  html{scroll-snap-type:none; scroll-padding-top:env(safe-area-inset-top,0px);}
   body{background:var(--bg); color:var(--text); font-family:'Work Sans', sans-serif; overflow-x:hidden;}
   .tier-display{font-family:'Fraunces', serif;}
 
@@ -55,6 +55,11 @@
   .card{width:198px; position:relative; z-index:1;}
   .cover{width:198px; height:198px; border-radius:3px; background:linear-gradient(155deg, #181c24, #262b34); border:1px solid rgba(255,255,255,.08); overflow:hidden; position:relative; transition:transform .35s ease, box-shadow .35s ease, border-color .35s ease, z-index .35s;}
   .cover:hover{transform:translateY(-6px); box-shadow:0 14px 34px -10px var(--cs), 0 0 0 1px var(--tc); border-color:var(--tc); z-index:5;}
+  @keyframes coverHint{
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(0,0,0,0); border-color: rgba(255,255,255,.08); }
+  50% { transform: scale(1.02); box-shadow: 0 10px 26px -10px var(--cs), 0 0 0 1px var(--tc); border-color: var(--tc); }
+}
+.cover.hint{ animation: coverHint 1.1s ease-in-out 3; }
   .cover img{position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; object-position:center top; display:block;}
   .cover .placeholder{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:.9rem; text-align:center; font-family:'Fraunces', serif; font-size:1.05rem; font-weight:500; line-height:1.15; color:var(--text-dim);}
 
@@ -210,7 +215,7 @@
     font-family: 'Work Sans', sans-serif;
     font-style: normal;
     font-size: 1.02rem;
-    line-height: 1.7;
+    line-height: 1.5;
     color: var(--text);
     opacity: 0.92;
     -webkit-font-smoothing: antialiased;
@@ -218,6 +223,56 @@
   
   .cover {
     cursor: pointer;
+  }
+
+    /* ---------- Diary pagination ---------- */
+  .modal-pages{ position:relative; overflow:hidden; }
+  .modal-thoughts p{ margin:0 0 1em; }
+  .modal-thoughts p:last-child{ margin-bottom:0; }
+  .modal-thoughts.paged{
+    height:100%;
+    column-count:1;
+    column-gap:0;
+    column-fill:auto;
+    transition:transform .5s cubic-bezier(.16, 1, .3, 1);
+  }
+  .sidenote-label{
+    break-before:column;
+    -webkit-column-break-before:always;
+    margin-top:1.8rem;
+    margin-bottom:1rem;
+    font-size:.72rem; font-weight:600; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--tc);
+  }
+
+  .modal-footer{
+    display:flex; align-items:center; justify-content:space-between; gap:1rem;
+    padding-top:1.3rem; position:relative; z-index:2;
+    opacity:0; transition:opacity .35s ease;
+  }
+  .modal-footer[hidden]{ display:none; }
+  .modal-overlay.active .modal-footer{ opacity:1; transition-delay:.22s; }
+
+  .page-btn{
+    font-family:'Work Sans', sans-serif; font-size:.74rem; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--text); background:transparent;
+    border:1px solid var(--tc); border-radius:3px;
+    padding:.7rem 1.4rem; min-width:130px; cursor:pointer;
+    transition:background .25s, box-shadow .25s, opacity .25s;
+  }
+  .page-btn:hover:not(:disabled){ background:rgba(255,255,255,.06); box-shadow:0 0 0 1px var(--tc); }
+  .page-btn:disabled{ opacity:.22; cursor:default; }
+  .page-indicator{ font-size:.8rem; letter-spacing:.12em; color:var(--text-dim); }
+
+  .modal-thoughts a {
+  color: var(--tc);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: break-word;
+  }
+
+  .modal-thoughts a:hover {
+    opacity: 0.85;
   }
 
   @media (max-width:640px){
@@ -272,6 +327,9 @@
       font-size: 0.9rem;
       line-height: 1.2;
     }
+
+    .modal-footer{ padding-top:.8rem; }
+    .page-btn{ min-width:104px; padding:.6rem 1rem; font-size:.7rem; }
   }
 
 </style>
@@ -300,8 +358,16 @@
       </div>
     </div>
 
-    <div class="modal-body">
-      <p class="modal-thoughts" id="modalThoughts"></p>
+        <div class="modal-body">
+      <div class="modal-pages" id="modalPages">
+        <div class="modal-thoughts" id="modalThoughts"></div>
+      </div>
+    </div>
+
+    <div class="modal-footer" id="modalFooter" hidden>
+      <button class="page-btn" id="pagePrev" type="button">← Previous</button>
+      <span class="page-indicator" id="pageIndicator"></span>
+      <button class="page-btn" id="pageNext" type="button">Next →</button>
     </div>
     
   </div>
@@ -317,7 +383,33 @@ const TIERS = [
       {name:'Elden Ring', rating:10, hours:300, cover:'covers/elden_ring.jpg',
         thoughts:"Elden Ring is my favorite game of all time. It was the first Souls game I ever played and it's the one that did everything perfectly. I loved its massive scale and its clever level design that provides an amazing exploration experience with zero handholding and a lot of hidden, but not tedious-to-find, dungeons and caves. The story is very convoluted to the point where you need a YouTube video to help you understand even the basics, but you don't need to understand the story to experience the great journey through the Lands Between. One thing that Elden Ring does great is that it removes all the tedious aspects of older Souls titles like the long runbacks to boss arenas by having more bonfires. That allows for more or tougher enemies to be placed in the area before the boss and also for the boss itself to be tougher and more aggressive, because every time you respawn you don't have to run through large groups of enemies to get to it again, saving time and health potions. Finally, the gameplay, although very challenging throughout the game, is perfectly fair because every enemy and boss attack in the game is dodgeable, meaning you can complete the game without taking a single hit if you learn the attacks well enough."},
 
-      {name:'Nier Replicant ver.1.22474487139', rating:10, hours:45, cover:'covers/nier_replicant.jpg',
+      {name:'Grand Theft Auto VI', rating:10, hours:130, cover:'covers/gta6_50.jpg',
+        thoughts:`I wasn't planning on buying GTA VI because I'm not that interested in the franchise. I've only played GTA V's story and have a few hundred hours in its online mode. On GTA VI's launch day, I woke up as usual completely oblivious to the game's release until I opened YouTube and saw xQc streaming it a few hours after its launch. Upon seeing the game's world I was absolutely amazed at how beautiful, realistic and alive it felt. I instantly knew I had to experience this game on my own and I stopped watching any content related to the game until the next day when I bought it myself.
+        [br][br]Going through the game, either during the main story or free-roaming, I was completely captivated by its beauty, often pausing just to admire the scenery and the world. Apart from the incredible detail in its textures, the lighting is something never-before-seen for its massive scale and draw distance, both day and night truly elevating its beauty. Every neighborhood and street looks like it has its own story to tell since they are all so detailed and realistic, making the experience reach Red Dead Redemption 2 levels. Its dynamic weather looks even better than RDR2's, providing very good visuals especially in combination with the lighting mentioned above. The game runs at a relatively stable 30 FPS, and the only drops I experienced were in really crowded rooms with intense visual effects such as nightclubs or very action-heavy scenes, but these occasions are rare and well worth the sacrifice for the incredible visuals (also, if your PS5 is dropping a lot of frames, clean it, you filthy animal...).
+        [br][br]Experiencing the story was a real roller coaster with action-packed scenes, thrilling plot twists, but also calm and kind moments between Jason and Lucia, their friends or their child Tomás, providing a well-paced, well-written narrative. The GTA DNA is still pumping through its veins despite some biased preconceived reviews floating online. It goes from crazy shootouts at the beginning of the game, to bank robberies, intense police chases and finally the amazing final 2 to 3 hours where the action and suspense peak, giving you the climax just before the ending. The most unique thing about GTA VI's story, which made me love it significantly more, is that unlike GTA V's story where you're only after the money and the criminal life, in GTA VI you actually have a deeper purpose. That purpose is accumulating enough money to leave Vice City with Tomás and create a better life for your kid so he doesn't make the same mistakes and doesn't have to live the same dangerous life as his parents. Some people may call it boring, but I'm very happy that the story actually got some depth, unlike GTA V's story, which, in my eyes, was far more bland and flat. This is a win-win approach because if you're a ball-and-gun gamer and you want to run around mindlessly killing people, then you have the online mode for that, and at the same time the story is actually a rich, cinematic, quality experience for the rest of us to enjoy. The criminal profile system is a little too sensitive for my taste, going up really easily when killing NPCs, and, although it makes sense, also makes you hesitant to kill, which, in a GTA game, can be a big bummer. The side characters are all interesting, but by the end of the story you are left with a feeling that they could have had a slightly bigger influence, although the story still feels great. One thing about the story that I haven't felt before in a game is that some story missions felt a little out of place, like the club missions for Dre'Quan. They were closer to side missions than main story missions, but at least they didn't feel boring. The ending can feel a little anticlimactic for the average person because of the way the standard ending ends abruptly, but I think it's a poetic way to end the story since it was heavily influenced by the real outlaw couple Bonnie and Clyde. With 13 to 16 endings depending on Jason and Lucia's relationship, your criminal profile, how much money you have saved for Tomás and whether you killed the dirty cop Méndez, you can get various endings that portray how you embodied the protagonists.
+        [br][br]Playing through the game, you immediately notice the enriched gameplay compared to GTA V with countless more side missions and activities, such as robbing banks or jewelry shops, hunting, diving for treasure in old shipwrecks, saving animals, working out to improve your stats, boosting cars for money and many more. The new and improved wanted system rewards playing smart and thinking about your actions both during and after a robbery by finding the right opportunity to ditch your getaway vehicle and swap outfits and headwear to slip away from the cops smartly instead of brute-forcing it like in previous installments. The feeling of passing right by a cop in a different car and clothes while they're still looking for your old ones is extremely satisfying and feels very fair. The driving has also been improved and is now very realistic, providing you with a smooth driving experience if you understand the basics of driving and car handling physics. One remarkable thing that cannot be ignored is the map scale. The map is twice as big as GTA V's or RDR2's, yet it never feels empty, with Easter eggs, collectibles and landmarks to scan with your phone. There are also many more exploration opportunities than before, with a ton of random events taking place around the map like in RDR2, some even depending on what you're wearing or the time of day. It also features 5,500 buildings with a staggering 1,500 of them being enterable. That's about 27%, which roughly translates to a quarter of the buildings in every single neighborhood being explorable.
+        [br][br]When it comes to the sound design, it's just perfect. Everything has been treated with care, from the raindrops hitting the ground or the roof of your car, to bullets breaking the sound barrier. It also has hundreds of animal sounds, incredible voice acting from every character (except for Jason's, which is a little mediocre), and obviously the amazing soundtracks the game uses throughout its story, which provide some of the most cinematic moments I've ever seen in a video game.
+        [br][br]Finally, playing through this game was an incredible experience that I could never have imagined since I wasn't all that amazed by GTA V's story (even though GTA V's humor beats GTA VI's easily). I often lost track of time while immersed in GTA VI's realistic world, and I'm grateful that I get to live in the same era as Rockstar Games, a studio so passionate about gaming. A true masterpiece in my eyes and a wake-up call to the Western gaming industry that's been plagued by agendas and mediocre games for so long due to poor leadership and out-of-touch CEOs who have been bankrupting studios these past few years.
+        
+        [br]This section is a sidenote addressing all the forced hate GTA VI is getting online:
+        [br][br]Unfortunately, GTA VI was released in a very different era than GTA V. Social media is playing a crucial role in how people who can't think for themselves form opinions about things they have no information on. This next section clears up some of the confusion and controversy surrounding the game as well as debunking some actual propaganda that is circulating online. 
+        [br][br]Bugs: The game (at launch) does have a few bugs that you will rarely come across, some tiny and comical and others bigger and potentially destructive. Personally, the only major bug I came across, and only twice during those 130 hours (so far), was getting launched through the windshield of my car because the game thought I hit an invisible wall. Overall, having a game so complex with so many moving parts and countless mechanics working together constantly at such a large scale, it would be impossible to not have a fair amount of bugs showing up, especially with hundreds of millions of players around the world. Valid complaint, but exaggerated. 
+        [br][br]Jason and Lucia's relationship: The game never forces you to actually maintain their relationship. You can simply be always at "Running on Empty" status (1/4 hearts) and experience the game from that perspective. Maintaining their relationship isn't difficult since it doesn't take a long time to increase it and there are tons of ways to go about it (grabbing something to eat together, robbing places together, cycling together, holding hands while walking, checking in through text messages...). The fact that it affects the ending is true, but it's just how the story goes and people have started to forget that a game features a set story that you play through. Having options doesn't mean you get to choose exactly how the story will play out. If you don't like it, that's personal preference, not the game's fault. 
+        [br][br]Prostitution: The fact that prostitution was removed from the game is true, but private nude dances are still available at the 4 (instead of just 1 in GTA V) strip clubs in the game and you can get a dance either as Jason or Lucia. Having no alternate romance options is not something that was available in either GTA 5 or RDR2 so I don't know why everyone is bitching about it (get off Twitter for the love of God...). 
+        [br][br]Chores in chapter 1: Very early in the game you're given the option to fix your house, buy groceries, get some clothes and buy a present for Lucia ahead of her prison release (perfectly normal activities btw). All of these things are completely optional (as clearly labeled inside the game) and you can just sleep if you want to pass the time and not do them. 
+        [br][br]Metacritic ratings: The game (as of December 7th, 2026) has a 6.1/10 rating from 125,000 player ratings. The problem is that most of these reviews were fake with a lot of them showing up in the first week of the game's launch (therefore having only played 5-10 hours in a 50-hour story game and not having seen the full picture). Some reviews even share the same character length and come from accounts with gibberish names hinting at bot activity. Metacritic also has a fatal flaw, and that is that anyone can write a review without proving that they have bought the game. On the PlayStation Store (where only people who purchased the game can rate it) the game has a 4.75/5 from a staggering 530,000 reviews. 
+        [br][br]Constant low framerate and vehicle damage: Edited clips from various streamers' gameplay have appeared online that were made to look like the game is running at a really poor framerate when that's not the case. The game does have frame drops but they are very occasional and in really graphically intense scenes mainly (also you're supposed to be cleaning your PS5 every few months...). Staged clips of planes hitting buildings and not having a scratch on them have also appeared on social media. This is due to a vehicle damage setting that, when turned on, disables damage. With this setting on default (which is OFF) the planes get destroyed as expected (obviously...). 
+        [br][br]Jason being weak/cuck: For some reason people have the tendency to desperately try and find wokeness in places where it doesn't exist. Jason has been called weak and cuck for no reason many times on social media and I cannot understand why. Jason is ex-military with a cold, stoic personality, and he's muscular, tall and good-looking and is willing to do anything to provide for Lucia and Tomás. Taking care of his house that needs repairing in the beginning of the game and buying flowers and presents for his girlfriend has always been considered gentlemanly behavior. How in God's name have we reached a point where that behavior is considered cuck/weak behavior... I genuinely cannot fathom it... Michael from GTA V was openly getting cheated on by his wife and Trevor also had a humorous scene of him lying in bed with Floyd and yet no one is bothered by that. But when Jason has a humorous scene of him waking up in his bed next to Cal, the whole internet blows up because they cannot take a joke anymore. If GTA V came out today there would be a civil war outside Rockstar's HQ. 
+        [br][br]LGBTQ signs in the game: As far as I've noticed while playing through the story, there are no clear LGBTQ signs in the game. Not a single one of the characters (main and side) is even close to belonging to the LGBTQ group nor do they exhibit any similar behaviors. Personally, I don't have a problem when someone belonging to that group appears in a video game but the forced addition of an LGBTQ person in order to push a certain agenda to the public is just wrong. Unless I'm blind, there are no LGBTQ references made throughout the main story, not in a problematic way at least. 
+        [br][br]Rockstar employee gender demographics: An image has been circulating around social media for quite some time now (years I think) that allegedly shows the GTA VI team being only women. That is a false claim and that image outside of their headquarters was posted on International Women's Day. Many more pictures exist in the same location featuring the full staff and you can clearly see that there's just as many if not more male employees. Multiple sources online also point towards a 60-40 male-to-female split but they are unconfirmed. 
+        
+        Sources: [br]
+        https://www.toy-people.com/en/?p=117040 [br]
+        https://www.toy-people.com/en/?p=116804 [br]
+        https://x.com/gtasix_/status/2125577693357862945 [br]
+        https://www.zippia.com/rockstar-games-careers-1419036/demographics/`},
+
+      {name:'NieR Replicant ver.1.22474487139', rating:10, hours:45, cover:'covers/nier_replicant.jpg',
         thoughts:"NieR Replicant is my favorite story game alongside NieR:Automata. Its incredible story is slowly revealed with each playthrough, providing you with more information about backstories and details that you, as the protagonist, are unaware of in the beginning. By the time you complete the fifth and final playthrough, your perspective has shifted completely and you're contemplating everything. The director’s words, roughly, were: \"People do not need to be crazy or evil to commit atrocities—they just have to genuinely believe they are right\" which sums up the game’s philosophy well. All the characters are really well written and the music fits the mostly peaceful atmosphere well."},
 
       {name:"NieR: Automata Game of the YoRHa Edition", rating:10, hours:38, cover:"covers/nier_automata.jpg",
@@ -356,7 +448,7 @@ const TIERS = [
       {name:'Hitman: World of Assassination', rating:8, hours:400, cover:'covers/hitman_woa.jpg',
         thoughts:"The Hitman: World of Assassination trilogy holds a special place in my heart due to its stealth concept of an assassin taking out high-profile targets without leaving a trace. Its strongest aspect is the amount of content, with 20 detailed maps ranging from small to huge in scale, as well as many more maps and missions separate from the main campaign in DLCs or side missions. On top of that, every map has multiple ways to kill your targets or complete other challenges, which maximizes replayability. Finally, the realistic NPC and enemy behavior provides a fair challenge that keeps you entertained, requiring you to use different strategies every time you play."},
 
-      {name:'Rainbow Six Siege', rating:8, hours:505, cover:'covers/r6.jpg',
+      {name:'Rainbow Six Siege', rating:8, hours:550, cover:'covers/r6.jpg',
         thoughts:"Rainbow Six Siege is the most strategic FPS there is because knowing the game well and using your gadgets correctly can give you the advantage over opponents with better aim. Featuring dozens of operators, each with their own unique gadget, the game allows for countless strategies and creative opportunities."}
      ] },
 
@@ -365,7 +457,7 @@ const TIERS = [
       {name:'Alien Isolation', rating:7, hours:25, cover:'covers/alien_isolation.jpg',
         thoughts:"Alien Isolation is one of the scariest experiences I've had in a horror game. Its stressful atmosphere keeps you tense, constantly scanning for movement and sounds that might indicate enemy presence. The xenomorph is a great antagonist, forcing you to take your time and play carefully because if it hears you, there's no running from it. Its environment is well-designed, and the gameplay is clean although it tends to get a little repetitive after a while. Unfortunately, the way I would describe this game is that it is a 15-hour game stretched to around 25 hours. There are a lot of simple fetch missions and many sneaking-from-androids sections that serve as padding for the game's duration."},
 
-      {name:'GTA V<br>(story mode)', rating:7, hours:35, cover:'covers/gta5.jpg',
+      {name:'Grand Theft Auto V<br>(story mode)', rating:7, hours:35, cover:'covers/gta5.jpg',
         thoughts:"GTA V features a great, long story, good graphics, and excellent dialogue and voice acting that give depth to every character. Its large map and many side missions support the main story well and provide extra hours of content. Finally, the driving is fun, and the overall gameplay is very smooth."},
 
       {name:'Ghost Recon Wildlands', rating:7, hours:55, cover:'covers/gr_wildlands.jpg',
@@ -620,6 +712,21 @@ TIERS.forEach((t) => {
   dotsEl.appendChild(dot);
 });
 
+const tier10Section = document.getElementById('t10');
+if (tier10Section) {
+  const firstCover = tier10Section.querySelector('.cover');
+  const hintObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting && firstCover) {
+        firstCover.classList.remove('hint');
+        void firstCover.offsetWidth;
+        firstCover.classList.add('hint');
+      }
+    });
+  }, { threshold: 0.15 });
+  hintObserver.observe(tier10Section);
+}
+
 const dots = [...dotsEl.children];
 const io = new IntersectionObserver(entries=>{
   entries.forEach(e=>{
@@ -642,6 +749,124 @@ const modalThoughts = document.getElementById('modalThoughts');
 const modalCard = document.getElementById('modalCard');
 const modalRatingNum = document.getElementById('modalRatingNum');
 
+const modalPages = document.getElementById('modalPages');
+const modalFooter = document.getElementById('modalFooter');
+const pagePrev = document.getElementById('pagePrev');
+const pageNext = document.getElementById('pageNext');
+const pageIndicator = document.getElementById('pageIndicator');
+let currentPage = 0;
+let pageCount = 1;
+
+function appendTextWithLinks(parent, text) {
+  const tokenRegex = /(\[br\]|https?:\/\/[^\s]+)/g;
+  let lastIndex = 0;
+
+  for (const match of text.matchAll(tokenRegex)) {
+    const token = match[0];
+    const start = match.index;
+
+    if (start > lastIndex) {
+      parent.appendChild(document.createTextNode(text.slice(lastIndex, start)));
+    }
+
+    if (token === '[br]') {
+      parent.appendChild(document.createElement('br'));
+    } else {
+      const cleanUrl = token.replace(/[.,!?;:)\]]+$/, '');
+      const trailing = token.slice(cleanUrl.length);
+
+      const a = document.createElement('a');
+      a.href = cleanUrl;
+      a.textContent = cleanUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      parent.appendChild(a);
+
+      if (trailing) {
+        parent.appendChild(document.createTextNode(trailing));
+      }
+    }
+
+    lastIndex = start + token.length;
+  }
+
+  if (lastIndex < text.length) {
+    parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
+function fillThoughts(game) {
+  modalThoughts.textContent = '';
+  const addParagraphs = (text) => {
+    text.split(/\n\s*\n/).forEach(chunk => {
+      const t = chunk.trim();
+      if (!t) return;
+      const p = document.createElement('p');
+      appendTextWithLinks(p, t);
+      modalThoughts.appendChild(p);
+    });
+  };
+  addParagraphs(game.thoughts || 'No thoughts logged for this game yet.');
+  if (game.sidenote) {
+    const label = document.createElement('div');
+    label.className = 'sidenote-label';
+    label.textContent = 'Sidenote';
+    modalThoughts.appendChild(label);
+    addParagraphs(game.sidenote);
+  }
+}
+
+function goToPage(n, instant){
+  currentPage = Math.max(0, Math.min(n, pageCount - 1));
+  if (instant) modalThoughts.style.transition = 'none';
+  modalThoughts.style.transform = `translateX(${-currentPage * 100}%)`;
+  if (instant) { void modalThoughts.offsetWidth; modalThoughts.style.transition = ''; }
+  pageIndicator.textContent = `${currentPage + 1} / ${pageCount}`;
+  pagePrev.disabled = currentPage === 0;
+  pageNext.disabled = currentPage === pageCount - 1;
+}
+
+function paginate(){
+  modalThoughts.classList.remove('paged');
+  modalThoughts.style.transform = '';
+  modalPages.style.height = '';
+  modalFooter.hidden = true;
+  pageCount = 1;
+
+  const maxCardH = Math.min(window.innerHeight * 0.88, 720);
+  if (modalCard.offsetHeight <= maxCardH) { currentPage = 0; return; }   // fits: no paging
+
+  const chrome = modalCard.offsetHeight - modalPages.offsetHeight;
+  modalFooter.hidden = false;
+  const footerH = modalFooter.offsetHeight;
+  modalPages.style.height = Math.max(120, Math.floor(maxCardH - chrome - footerH)) + 'px';
+  modalThoughts.classList.add('paged');
+  pageCount = Math.max(1, Math.round(modalThoughts.scrollWidth / modalThoughts.clientWidth));
+  goToPage(currentPage, true);
+}
+
+pagePrev.addEventListener('click', () => goToPage(currentPage - 1));
+pageNext.addEventListener('click', () => goToPage(currentPage + 1));
+
+document.addEventListener('keydown', (e) => {
+  if (!modalOverlay.classList.contains('active')) return;
+  if (e.key === 'ArrowRight') goToPage(currentPage + 1);
+  if (e.key === 'ArrowLeft') goToPage(currentPage - 1);
+});
+
+let touchStartX = null;
+modalPages.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; }, { passive: true });
+modalPages.addEventListener('touchend', (e) => {
+  if (touchStartX === null) return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  touchStartX = null;
+  if (Math.abs(dx) > 50) goToPage(currentPage + (dx < 0 ? 1 : -1));
+}, { passive: true });
+
+window.addEventListener('resize', () => {
+  if (modalOverlay.classList.contains('active')) paginate();
+});
+
 function openModal(game, tierColor) {
   modalCard.style.setProperty('--tc', tierColor);
   modalTitle.innerHTML = game.name;
@@ -653,7 +878,9 @@ function openModal(game, tierColor) {
   
   modalMeta.innerHTML = `${hoursText}${progressText}`;
   
-  modalThoughts.textContent = game.thoughts || "No thoughts logged for this game yet.";
+  currentPage = 0;
+  fillThoughts(game);
+  paginate();
   
   modalOverlay.classList.add('active');
   document.body.style.overflow = 'hidden';
@@ -700,6 +927,12 @@ function resetScroll(){
   window.scrollTo(0, 0);
   document.documentElement.style.scrollSnapType = "";
 }
+
+// window.addEventListener('wheel', (e) => {
+//   if (window.innerWidth <= 640) return;
+//   e.preventDefault();
+//   window.scrollBy(0, e.deltaY * 0.5);
+// }, { passive: false });
 
 requestAnimationFrame(resetScroll);
 window.addEventListener('load', resetScroll);
