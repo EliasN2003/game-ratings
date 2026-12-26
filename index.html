@@ -386,7 +386,6 @@
 
 </style>
 
-<script data-goatcounter="https://eliasn2003.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="70e39a83-3b6b-43cf-9334-87d8bd0e525e"></script>
 
 </head>
@@ -716,11 +715,6 @@ function slug(s){
 
 function track(name, data){
   try {
-    if (window.goatcounter && window.goatcounter.count) {
-      window.goatcounter.count({ path: name, title: name, event: true });
-    }
-  } catch (e) {}
-  try {
     if (window.umami && window.umami.track) window.umami.track(name, data);
   } catch (e) {}
 }
@@ -1000,6 +994,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && modalOverlay.classList.contains('active')) closeModal();
 });
 
+const openedReviews = new Set();
+  
 // Helper function to handle opening the modal from a card
 function handleCardInteraction(e) {
   const cover = e.target.closest('.cover');
@@ -1011,7 +1007,11 @@ function handleCardInteraction(e) {
     if (tierObj && tierObj.games[gameIdx]) {
     const g = tierObj.games[gameIdx];
     openModal(g, tierObj.color);
-    track('review-' + slug(g.name), { tier: tierObj.num });
+        const reviewKey = slug(g.name);
+    if (!openedReviews.has(reviewKey)) {
+      openedReviews.add(reviewKey);
+      track('review-' + reviewKey, { tier: tierObj.num });
+    }
   }
 }
 
