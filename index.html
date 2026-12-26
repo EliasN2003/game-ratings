@@ -385,6 +385,10 @@
   }
 
 </style>
+
+<script data-goatcounter="https://eliasn2003.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="70e39a83-3b6b-43cf-9334-87d8bd0e525e"></script>
+
 </head>
 <body>
 
@@ -706,6 +710,21 @@ function smoothTo(el){
   requestAnimationFrame(step);
 }
 
+function slug(s){
+  return s.replace(/<[^>]*>/g, ' ').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function track(name, data){
+  try {
+    if (window.goatcounter && window.goatcounter.count) {
+      window.goatcounter.count({ path: name, title: name, event: true });
+    }
+  } catch (e) {}
+  try {
+    if (window.umami && window.umami.track) window.umami.track(name, data);
+  } catch (e) {}
+}
+
 const tiersEl = document.getElementById('tiers');
 const dotsEl = document.getElementById('dots');
 
@@ -799,11 +818,22 @@ if (tier10Section) {
 }
 
 const dots = [...dotsEl.children];
+const reportedTiers = new Set();
+const tierTimers = {};
 const io = new IntersectionObserver(entries=>{
   entries.forEach(e=>{
+    const id = e.target.id;
     if(e.isIntersecting){
       dots.forEach(d=>d.classList.remove('active'));
-      dotsEl.querySelector(`button[data-t="${e.target.id}"]`).classList.add('active');
+      dotsEl.querySelector(`button[data-t="${id}"]`).classList.add('active');
+      if (id !== 'home' && !reportedTiers.has(id)) {
+        tierTimers[id] = setTimeout(() => {
+          reportedTiers.add(id);
+          track('reached-tier-' + id.slice(1));
+        }, 1500);
+      }
+    } else {
+      clearTimeout(tierTimers[id]);
     }
   });
 }, {rootMargin:'-50% 0px -50% 0px', threshold:0});
@@ -978,8 +1008,10 @@ function handleCardInteraction(e) {
   const tierNum = cover.dataset.tier;
   const gameIdx = cover.dataset.index;
   const tierObj = TIERS.find(t => t.num == tierNum);
-  if (tierObj && tierObj.games[gameIdx]) {
-    openModal(tierObj.games[gameIdx], tierObj.color);
+    if (tierObj && tierObj.games[gameIdx]) {
+    const g = tierObj.games[gameIdx];
+    openModal(g, tierObj.color);
+    track('review-' + slug(g.name), { tier: tierObj.num });
   }
 }
 
